@@ -1,6 +1,5 @@
 const db = require('../config/db');
 
-// POST /api/posts/:postId/like (toggle like atomically)
 exports.toggleLike = async (req, res) => {
   const { postId } = req.params;
   const username = req.user.username;
@@ -44,7 +43,6 @@ exports.toggleLike = async (req, res) => {
   }
 };
 
-// POST /api/posts/:postId/comments
 exports.addComment = async (req, res) => {
   const { postId } = req.params;
   const { text_content } = req.body;
@@ -69,11 +67,10 @@ exports.addComment = async (req, res) => {
   }
 };
 
-// GET /api/posts/:postId/comments
 exports.getComments = async (req, res) => {
   try {
     const result = await db.query(
-      `SELECT c.comment_id, c.post_id, c.username, u.first_name, u.last_name,
+      `SELECT c.comment_id, c.post_id, c.username, u.first_name, u.last_name, u.avatar_url,
               c.text_content, c.created_at
        FROM post_comment c
        JOIN user_profile u ON u.username = c.username
@@ -88,7 +85,6 @@ exports.getComments = async (req, res) => {
   }
 };
 
-// DELETE /api/posts/:postId/comments/:commentId
 exports.deleteComment = async (req, res) => {
   try {
     const result = await db.query(

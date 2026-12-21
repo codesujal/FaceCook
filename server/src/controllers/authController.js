@@ -32,11 +32,10 @@ exports.signup = async (req, res) => {
 
     await client.query('BEGIN');
 
-    // 1. Insert core profile
     const userRes = await client.query(
       `INSERT INTO user_profile (username, first_name, last_name, password_hash, date_of_birth)
        VALUES ($1, $2, $3, $4, $5)
-       RETURNING username, first_name, last_name, date_of_birth,
+       RETURNING username, first_name, last_name, date_of_birth, avatar_url,
                  EXTRACT(YEAR FROM AGE(NOW(), date_of_birth))::INT AS age,
                  created_at`,
       [username.trim().toLowerCase(), first_name.trim(), last_name.trim(), passwordHash, date_of_birth]
@@ -44,7 +43,6 @@ exports.signup = async (req, res) => {
 
     const savedUser = userRes.rows[0];
 
-    // 2. Insert multivalued emails
     const uniqueEmails = [...new Set(emails.map((e) => e.trim().toLowerCase()).filter(Boolean))];
     for (const email of uniqueEmails) {
       await client.query(
@@ -53,7 +51,6 @@ exports.signup = async (req, res) => {
       );
     }
 
-    // 3. Insert multivalued contacts (optional)
     const uniqueContacts = [...new Set(contacts.map((c) => c.trim()).filter(Boolean))];
     for (const contact of uniqueContacts) {
       await client.query(
@@ -74,6 +71,9 @@ exports.signup = async (req, res) => {
     if (err.code === '23505') {
       return res.status(409).json({ error: 'Username or email already exists' });
     }
+    if (err.code === '22001') {
+      return res.status(400).json({ error: 'One of your inputs is too long (check phone numbers are under 20 characters each, separated by commas)' });
+    }
     console.error('Signup error:', err);
     return res.status(500).json({ error: 'Internal server error' });
   } finally {
@@ -81,7 +81,7 @@ exports.signup = async (req, res) => {
   }
 };
 
-// POST /api/auth/login (accepts either username or email in "identifier")
+// POST /api/auth/login
 exports.login = async (req, res) => {
   const { identifier, password } = req.body;
   if (!identifier || !password) {
@@ -91,7 +91,7 @@ exports.login = async (req, res) => {
   try {
     const cleanId = identifier.trim().toLowerCase();
     const result = await db.query(
-      `SELECT u.username, u.first_name, u.last_name, u.password_hash, u.date_of_birth,
+      `SELECT u.username, u.first_name, u.last_name, u.password_hash, u.date_of_birth, u.avatar_url,
               EXTRACT(YEAR FROM AGE(NOW(), u.date_of_birth))::INT AS age
        FROM user_profile u
        LEFT JOIN user_email e ON e.username = u.username
@@ -119,11 +119,11 @@ exports.login = async (req, res) => {
   }
 };
 
-// GET /api/auth/me (protected)
+// GET /api/auth/me
 exports.me = async (req, res) => {
   try {
     const result = await db.query(
-      `SELECT u.username, u.first_name, u.last_name, u.date_of_birth,
+      `SELECT u.username, u.first_name, u.last_name, u.date_of_birth, u.avatar_url,
               EXTRACT(YEAR FROM AGE(NOW(), u.date_of_birth))::INT AS age,
               u.created_at,
               COALESCE(ARRAY_AGG(DISTINCT e.email) FILTER (WHERE e.email IS NOT NULL), '{}') AS emails,
