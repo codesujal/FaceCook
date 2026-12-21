@@ -1,41 +1,14 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from './api';
+import AddFriendCard from './components/AddFriendCard';
 import AuthView from './components/AuthView';
 import Avatar from './components/Avatar';
-import AddFriendCard from './components/AddFriendCard';
+import ComposerCard from './components/ComposerCard';
 import FriendsBar from './components/FriendsBar';
+import { IconFriends, IconHome, IconProfile, IconReels } from './components/Icons';
 import PostCard from './components/PostCard';
 import ProfileView from './components/ProfileView';
 import ReelsView from './components/ReelsView';
-
-const IconHome = ({ active }) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5.5v-6.5h-5V21H4a1 1 0 0 1-1-1v-9.5Z" />
-  </svg>
-);
-
-const IconFriends = ({ active }) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-    <circle cx="9" cy="7" r="4" />
-    <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-  </svg>
-);
-
-const IconReels = ({ active }) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <rect x="2" y="3" width="20" height="18" rx="3" />
-    <path d="M10 9l5 3-5 3V9Z" fill={active ? '#0F0F0F' : 'currentColor'} stroke="none" />
-  </svg>
-);
-
-const IconProfile = ({ active }) => (
-  <svg viewBox="0 0 24 24" width="24" height="24" fill={active ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 20a8 8 0 0 1 16 0" />
-  </svg>
-);
 
 export default function App() {
   const [user, setUser] = useState(null);
@@ -49,16 +22,6 @@ export default function App() {
   const [posts, setPosts] = useState([]);
   const [nextCursor, setNextCursor] = useState(null);
   const [loadingFeed, setLoadingFeed] = useState(false);
-
-  const [textContent, setTextContent] = useState('');
-  const [imageUrls, setImageUrls] = useState('');
-  const [showUrlInput, setShowUrlInput] = useState(false);
-  const [selectedFiles, setSelectedFiles] = useState([]);
-  const [selectedVideos, setSelectedVideos] = useState([]);
-  const [previewUrls, setPreviewUrls] = useState([]);
-  const [creating, setCreating] = useState(false);
-  const photoInputRef = useRef(null);
-  const videoInputRef = useRef(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
@@ -115,51 +78,6 @@ export default function App() {
     return () => clearTimeout(id);
   }, [searchQuery, user]);
 
-  function handleSelectPhotos(e) {
-    const files = Array.from(e.target.files || []).slice(0, 5);
-    previewUrls.forEach((url) => URL.revokeObjectURL(url));
-    setSelectedFiles(files);
-    setPreviewUrls(files.map((f) => URL.createObjectURL(f)));
-  }
-
-  function handleSelectVideos(e) {
-    const files = Array.from(e.target.files || []).slice(0, 2);
-    setSelectedVideos(files);
-  }
-
-  function clearMedia() {
-    previewUrls.forEach((url) => URL.revokeObjectURL(url));
-    setSelectedFiles([]);
-    setSelectedVideos([]);
-    setPreviewUrls([]);
-    if (photoInputRef.current) photoInputRef.current.value = '';
-    if (videoInputRef.current) videoInputRef.current.value = '';
-  }
-
-  async function handleCreatePost(e) {
-    e.preventDefault();
-    if (!textContent.trim()) return;
-    setCreating(true);
-    try {
-      const fd = new FormData();
-      fd.append('text_content', textContent.trim());
-      if (imageUrls.trim()) fd.append('images', imageUrls.trim());
-      selectedFiles.forEach((file) => fd.append('photos', file));
-      selectedVideos.forEach((file) => fd.append('videos', file));
-
-      await apiFetch('/posts', { method: 'POST', body: fd });
-      setTextContent('');
-      setImageUrls('');
-      setShowUrlInput(false);
-      clearMedia();
-      await fetchFeed(scope, null);
-    } catch (err) {
-      alert(err.message);
-    } finally {
-      setCreating(false);
-    }
-  }
-
   function handleLogout() {
     localStorage.removeItem('facecook_token');
     setUser(null);
@@ -199,6 +117,7 @@ export default function App() {
   const isHome = !activeProfile && scope === 'global';
   const isFriends = !activeProfile && scope === 'friends';
   const isMyProfile = activeProfile === user.username;
+  const shortName = user.first_name.length > 8 ? `${user.first_name.slice(0, 8)}..` : user.first_name;
 
   return (
     <div className={`app-shell ${isReels ? 'reels-mode' : ''}`}>
@@ -260,7 +179,7 @@ export default function App() {
         <div className="topbar-right">
           <button className="user-pill" onClick={() => openProfile(user.username)} aria-label="My Profile">
             <Avatar user={user} size={32} />
-            <span className="user-pill-name">{user.first_name.length > 8 ? `${user.first_name.slice(0, 8)}..` : user.first_name}</span>
+            <span className="user-pill-name">{shortName}</span>
           </button>
           <button className="btn ghost small logout-btn" onClick={handleLogout}>Log Out</button>
         </div>
@@ -318,57 +237,11 @@ export default function App() {
                 }}
               />
             ) : (
-            <form onSubmit={handleCreatePost} className="card composer-card">
-              <div className="composer-top">
-                <Avatar user={user} size={42} onClick={() => openProfile(user.username)} />
-                <textarea
-                  rows="2"
-                  placeholder={`What did you cook today, ${user.first_name}?`}
-                  value={textContent}
-                  onChange={(e) => setTextContent(e.target.value)}
-                  required
-                />
-              </div>
-
-              {(previewUrls.length > 0 || selectedVideos.length > 0) && (
-                <div className="preview-strip">
-                  {previewUrls.map((url, idx) => (
-                    <img key={idx} src={url} alt="Preview" className="preview-thumb" />
-                  ))}
-                  {selectedVideos.map((f, idx) => (
-                    <span key={idx} className="muted small-text">🎬 {f.name}</span>
-                  ))}
-                  <button type="button" className="btn ghost tiny" onClick={clearMedia}>
-                    Clear Media
-                  </button>
-                </div>
-              )}
-
-              {showUrlInput && (
-                <input
-                  placeholder="Paste image URLs (comma-separated, optional)"
-                  value={imageUrls}
-                  onChange={(e) => setImageUrls(e.target.value)}
-                />
-              )}
-
-              <div className="composer-bar">
-                <input ref={photoInputRef} type="file" accept="image/*" multiple hidden onChange={handleSelectPhotos} />
-                <input ref={videoInputRef} type="file" accept="video/*" multiple hidden onChange={handleSelectVideos} />
-                <button type="button" className="fb-action-btn" onClick={() => photoInputRef.current?.click()}>
-                  🖼️ Photo
-                </button>
-                <button type="button" className="fb-action-btn" onClick={() => videoInputRef.current?.click()}>
-                  🎬 Video
-                </button>
-                <button type="button" className="fb-action-btn" onClick={() => setShowUrlInput((v) => !v)}>
-                  🔗 URL
-                </button>
-                <button type="submit" className="btn primary small" disabled={creating}>
-                  {creating ? 'Posting...' : 'Post'}
-                </button>
-              </div>
-            </form>
+              <ComposerCard
+                user={user}
+                onOpenProfile={openProfile}
+                onCreated={() => fetchFeed(scope, null)}
+              />
             )}
 
             {posts.map((post) => (
@@ -404,7 +277,6 @@ export default function App() {
         )}
       </main>
 
-      {/* Mobile Icon-Only Bottom Navigation Bar */}
       <nav className="mobile-bottom-nav" aria-label="Mobile Navigation">
         <button
           className={`mobile-nav-btn ${isHome ? 'active' : ''}`}

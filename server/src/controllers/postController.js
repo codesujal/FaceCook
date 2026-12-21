@@ -1,4 +1,5 @@
 const db = require('../config/db');
+const { createMediaItem } = require('../services/mediaFactory');
 
 exports.createPost = async (req, res) => {
   const { text_content, images = [], videos = [] } = req.body;
@@ -13,12 +14,13 @@ exports.createPost = async (req, res) => {
     ? videos
     : (typeof videos === 'string' && videos.trim() ? videos.split(',').map((u) => u.trim()).filter(Boolean) : []);
 
-  const baseUrl = `/uploads/`;
-  const photoFiles = req.files?.photos || [];
-  const videoFiles = req.files?.videos || [];
+  const photoItems = (req.files?.photos || []).map((f) => createMediaItem('photo', f));
+  const videoItems = (req.files?.videos || []).map((f) => createMediaItem('video', f));
+  const imageUrlItems = parsedImages.map((u) => createMediaItem('url', u));
+  const videoUrlItems = parsedVideos.map((u) => createMediaItem('url', u));
 
-  const allImages = [...photoFiles.map((f) => `${baseUrl}${f.filename}`), ...parsedImages];
-  const allVideos = [...videoFiles.map((f) => `${baseUrl}${f.filename}`), ...parsedVideos];
+  const allImages = [...photoItems, ...imageUrlItems].map((item) => item.url);
+  const allVideos = [...videoItems, ...videoUrlItems].map((item) => item.url);
 
   const client = await db.getClient();
   try {
